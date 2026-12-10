@@ -1,13 +1,34 @@
-cmake_minimum_required(VERSION 3.18)
+cmake_minimum_required(VERSION 3.22)
 project(asisten_whisper LANGUAGES C CXX)
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-set(WHISPER_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../whisper.cpp)
+include(FetchContent)
+
+# Use upstream's complete, maintained implementation rather than a partial vendor tree.
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_IS_DEV OFF CACHE BOOL "" FORCE)
+set(WHISPER_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+set(GGML_CPU_REPACK OFF CACHE BOOL "" FORCE)
+set(GGML_BACKEND_DL OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_CUDA OFF CACHE BOOL "" FORCE)
+set(GGML_METAL OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-add_subdirectory(${WHISPER_ROOT} ${CMAKE_CURRENT_BINARY_DIR}/whisper-build EXCLUDE_FROM_ALL)
+
+FetchContent_Declare(whispercpp
+    URL https://github.com/ggml-org/whisper.cpp/archive/refs/heads/master.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(whispercpp)
+
 add_library(asisten_whisper SHARED jni.cpp)
 find_library(log-lib log)
 find_library(android-lib android)
-target_include_directories(asisten_whisper PRIVATE ${WHISPER_ROOT}/include ${WHISPER_ROOT}/ggml/include)
+target_include_directories(asisten_whisper PRIVATE
+    ${whispercpp_SOURCE_DIR}/include
+    ${whispercpp_SOURCE_DIR}/ggml/include
+)
 target_link_libraries(asisten_whisper PRIVATE whisper ${log-lib} ${android-lib})
