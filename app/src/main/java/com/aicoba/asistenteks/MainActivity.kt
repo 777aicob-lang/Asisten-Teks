@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { reader?.close(); whisper?.close(); models?.close(); super.onDestroy() }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun App(repo: DocumentRepository, share: (TextDocument) -> Unit, speak: (String, List<LanguageSegment>) -> Unit,
     download: (String, (Long, Long) -> Unit, (Boolean) -> Unit) -> Unit,
