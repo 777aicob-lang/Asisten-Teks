@@ -17,10 +17,9 @@ set(GGML_CUDA OFF CACHE BOOL "" FORCE)
 set(GGML_METAL OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
-# CMake's URL hash form pins the exact upstream source archive.
 FetchContent_Declare(whispercpp
     URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.7.6.zip
-    URL_HASH SHA256=8ccf735f0447b8bd76482155a1da52d4a0d583b9e8fca8e9e48f83bcd3b6634c
+    URL_HASH SHA256=8c579f4468fc23ddd64092ca9d8f3933d831a358ae9b7fcc09b43d9496a020c5
 )
 FetchContent_MakeAvailable(whispercpp)
 
