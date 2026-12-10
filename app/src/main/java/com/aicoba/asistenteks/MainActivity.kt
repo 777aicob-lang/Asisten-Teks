@@ -126,5 +126,6 @@ private fun Editor(doc: TextDocument, onBack: () -> Unit, onSave: (TextDocument)
             listOf("small", "medium").forEach { model -> OutlinedButton(onClick = { status = "Unduh Whisper $model"; download(model, { d,t -> progress = "${(d*100/t.coerceAtLeast(1)).coerceIn(0,100)}%" }, { ok -> status = if (ok) "Model $model siap" else "Gagal/terhenti; coba tombol lagi" }) }) { Text("Whisper $model") }
         }
     }
+    }
     if (dictationError != null) AlertDialog(onDismissRequest = { dictationError = null }, confirmButton = { TextButton(onClick = { dictationError = null }) { Text("OK") } }, text = { Text(dictationError.orEmpty()) })
 }
