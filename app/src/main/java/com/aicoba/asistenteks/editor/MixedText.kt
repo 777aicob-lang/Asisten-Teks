@@ -12,7 +12,8 @@ object MixedText {
         for (char in text) {
             when {
                 char in '\u0600'..'\u06FF' || char in '\u0750'..'\u077F' || char in '\u08A0'..'\u08FF' -> arabic += 2
-                char in 'A'..'Z' || char in 'a'..'z' -> latin++
+                Character.isLetter(char) && (char in 'A'..'Z' || char in 'a'..'z') -> latin += 4
+                Character.isLetter(char) -> latin++
             }
         }
         return if (arabic > latin) ResolvedTextDirection.Rtl else ResolvedTextDirection.Ltr
