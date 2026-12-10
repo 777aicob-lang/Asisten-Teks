@@ -14,15 +14,9 @@ class SegmentedReader(context: Context, private val onReady: (Boolean) -> Unit) 
         val ranges = languageRanges.filter { (range, _) -> range.first >= 0 && range.last < text.length && !range.isEmpty() }.sortedBy { it.first }
         if (ranges.isEmpty()) { speak(text, "und"); return }
         var cursor = 0
-        ranges.forEach { (range, language) ->
-            if (range.first > cursor) speak(text.substring(cursor, range.first), "und")
-            speak(text.substring(range.first, range.last + 1), language); cursor = range.last + 1
-        }
+        ranges.forEach { (range, language) -> if (range.first > cursor) speak(text.substring(cursor, range.first), "und"); speak(text.substring(range.first, range.last + 1), language); cursor = range.last + 1 }
         if (cursor < text.length) speak(text.substring(cursor), "und")
     }
-    private fun speak(text: String, language: String) {
-        tts.language = when (language) { "ar" -> Locale("ar"); "id" -> Locale("id", "ID"); "en" -> Locale.US; else -> Locale.getDefault() }
-        tts.speak(text, TextToSpeech.QUEUE_ADD, null, "asisten-${System.nanoTime()}")
-    }
+    private fun speak(text: String, language: String) { tts.language = when (language) { "ar" -> Locale("ar"); "id" -> Locale("id", "ID"); "en" -> Locale.US; else -> Locale.getDefault() }; tts.speak(text, TextToSpeech.QUEUE_ADD, null, "asisten-${System.nanoTime()}") }
     override fun close() { tts.stop(); tts.shutdown() }
 }

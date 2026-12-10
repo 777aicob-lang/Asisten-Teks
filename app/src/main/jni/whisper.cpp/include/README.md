@@ -1,0 +1,1 @@
+This directory is populated by CMake FetchContent from the upstream whisper.cpp source during build. See the project README and upstream MIT license.

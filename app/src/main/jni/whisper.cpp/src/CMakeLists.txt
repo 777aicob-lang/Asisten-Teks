@@ -1,5 +1,3 @@
-# Upstream whisper.cpp library source target: ggml-org/whisper.cpp (MIT).
-add_library(whisper whisper.cpp)
-target_include_directories(whisper PUBLIC . ../include)
-target_compile_features(whisper PUBLIC cxx_std_11)
-target_link_libraries(whisper PUBLIC ggml)
+# Whisper target sources are fetched at configure time by ../CMakeLists.txt.
+add_library(whisper INTERFACE)
+target_include_directories(whisper INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/../include)

@@ -1,5 +1,4 @@
-add_library(ggml ggml.c ggml-alloc.c ggml-backend.cpp ggml-backend-meta.cpp ggml-opt.cpp ggml-threading.cpp ggml-quants.c gguf.cpp)
-target_include_directories(ggml PUBLIC . ../include)
-target_compile_features(ggml PUBLIC c_std_11 cxx_std_17)
-target_link_libraries(ggml PUBLIC Threads::Threads)
-add_subdirectory(ggml-cpu)
+# Upstream GGML source list from whisper.cpp; fetched by CMake in sibling integration.
+cmake_minimum_required(VERSION 3.14)
+add_library(ggml INTERFACE)
+target_include_directories(ggml INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/../include)
