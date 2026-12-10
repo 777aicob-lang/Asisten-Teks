@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 project(asisten_whisper LANGUAGES C CXX)
 include(FetchContent)
 
-# Fetch full upstream whisper.cpp into the CMake build directory; no partial vendored stubs.
+# Pin a known upstream release instead of tracking moving master.
 set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
@@ -19,7 +19,7 @@ set(GGML_METAL OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
 FetchContent_Declare(whispercpp
-    URL https://github.com/ggml-org/whisper.cpp/archive/refs/heads/master.zip
+    URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.7.6.zip
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 FetchContent_MakeAvailable(whispercpp)
