@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,11 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -66,6 +62,7 @@ import com.aicoba.asistenteks.data.TextDocument
 import com.aicoba.asistenteks.editor.LanguageSegment
 import com.aicoba.asistenteks.editor.MixedText
 import com.aicoba.asistenteks.editor.SegmentedReader
+import com.aicoba.asistenteks.editor.inferredSegments
 import com.aicoba.asistenteks.files.DocumentFileCodec
 import com.aicoba.asistenteks.dictation.AndroidSpeechRecognizerEngine
 import com.aicoba.asistenteks.dictation.WhisperCppEngine
@@ -73,7 +70,6 @@ import com.aicoba.asistenteks.dictation.WhisperModelManager
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private lateinit var repository: DocumentRepository
@@ -86,7 +82,7 @@ class MainActivity : ComponentActivity() {
         repository = DocumentRepository(this)
         whisperEngine = runCatching { WhisperCppEngine(this) }.getOrNull()
         whisperModels = WhisperModelManager(this)
-        setContent { AsistenTeksApp(repository, ::shareDocument, ::speakDocument, ::downloadWhisperModel, ::startWhisper) }
+        setContent { AsistenTeksApp(repository, ::shareDocument, ::speakDocument, ::downloadWhisperModel, ::startWhisper, ::stopWhisper) }
     }
 
     private fun downloadWhisperModel(model: String, progress: (Long, Long) -> Unit, complete: (Boolean) -> Unit) {
@@ -107,6 +103,8 @@ class MainActivity : ComponentActivity() {
         engine.startPhraseCapture(language, { phrase, detected -> runOnUiThread { onPhrase(phrase, detected) } }) { error -> runOnUiThread { onState(false, error) } }
         onState(true, null)
     }
+
+    private fun stopWhisper() { whisperEngine?.stopPhraseCapture() }
 
     private fun speakDocument(text: String, segments: List<LanguageSegment>) {
         if (reader == null) reader = SegmentedReader(this) { ready -> if (!ready) runOnUiThread { android.widget.Toast.makeText(this, "TTS tidak tersedia.", android.widget.Toast.LENGTH_SHORT).show() } }
@@ -142,27 +140,28 @@ private fun AsistenTeksApp(
     speak: (String, List<LanguageSegment>) -> Unit,
     downloadWhisper: (String, (Long, Long) -> Unit, (Boolean) -> Unit) -> Unit,
     startWhisper: (String, (String, String) -> Unit, (Boolean, String?) -> Unit) -> Unit,
+    stopWhisper: () -> Unit,
 ) {
     var documents by remember { mutableStateOf(repository.all()) }
     var selected by remember { mutableStateOf<TextDocument?>(null) }
     var query by remember { mutableStateOf("") }
     var activeFolder by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    var exportDocument by remember { mutableStateOf<TextDocument?>(null) }
     var exportError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             val (title, body) = DocumentFileCodec.read(context, uri)
-            val imported = repository.create().copy(title = title, body = body)
-            selected = repository.save(imported); documents = repository.all()
+            selected = repository.save(repository.create().copy(title = title, body = body)); documents = repository.all()
         }.onFailure { message = "Impor gagal: ${it.message ?: "format tidak dapat dibaca"}" }
     }
-    val exportTxtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri -> saveExport(uri) { u, doc -> DocumentFileCodec.writeTxt(context.contentResolver, u, doc) } }
-    val exportDocxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) { uri -> saveExport(uri) { u, doc -> DocumentFileCodec.writeDocx(context.contentResolver, u, doc) } }
-    val exportPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri -> saveExport(uri) { u, doc -> DocumentFileCodec.writePdf(context.contentResolver, u, doc) } }
+    var pendingExport by remember { mutableStateOf<TextDocument?>(null) }
+    val exportTxtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri -> writeExport(uri, pendingExport, { u, doc -> DocumentFileCodec.writeTxt(context.contentResolver, u, doc) }, { exportError = it }) }
+    val exportDocxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) { uri -> writeExport(uri, pendingExport, { u, doc -> DocumentFileCodec.writeDocx(context.contentResolver, u, doc) }, { exportError = it }) }
+    val exportPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri -> writeExport(uri, pendingExport, { u, doc -> DocumentFileCodec.writePdf(context.contentResolver, u, doc) }, { exportError = it }) }
     fun refresh() { documents = repository.all() }
+    fun filename(doc: TextDocument, ext: String) = doc.title.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "dokumen" } + ext
 
     MaterialTheme {
         Surface(Modifier.fillMaxSize()) {
@@ -178,21 +177,22 @@ private fun AsistenTeksApp(
                     onBack = { selected = null; refresh() },
                     onSave = { edited -> selected = repository.save(edited); refresh(); message = "Tersimpan" },
                     onShare = { edited -> share(edited) },
-                    onExport = { edited -> exportDocument = edited; exportTxtLauncher.launch(edited.title.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "dokumen" } + ".txt") },
-                    onExportDocx = { edited -> exportDocument = edited; exportDocxLauncher.launch(edited.title.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "dokumen" } + ".docx") },
-                    onExportPdf = { edited -> exportDocument = edited; exportPdfLauncher.launch(edited.title.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "dokumen" } + ".pdf") },
+                    onExport = { edited -> pendingExport = edited; exportTxtLauncher.launch(filename(edited, ".txt")) },
+                    onExportDocx = { edited -> pendingExport = edited; exportDocxLauncher.launch(filename(edited, ".docx")) },
+                    onExportPdf = { edited -> pendingExport = edited; exportPdfLauncher.launch(filename(edited, ".pdf")) },
                     onSpeak = { text, segments -> speak(text, segments) },
-                    onDownloadWhisper = downloadWhisper,
-                    onStartWhisper = startWhisper,
+                    onDownloadWhisper = downloadWhisper, onStartWhisper = startWhisper, onStopWhisper = stopWhisper,
                     message = message, onMessageShown = { message = null },
                     externalError = exportError, onExternalErrorShown = { exportError = null },
                 )
             }
         }
     }
+}
 
-    fun exportErrorText(error: Throwable) = "Ekspor gagal: ${error.message ?: "tidak dapat menulis file"}"
-    @Suppress("UNUSED_VARIABLE") val unused = exportErrorText
+private fun writeExport(uri: android.net.Uri?, doc: TextDocument?, writer: (android.net.Uri, TextDocument) -> Unit, onError: (String) -> Unit) {
+    if (uri == null || doc == null) return
+    runCatching { writer(uri, doc) }.onFailure { onError("Ekspor gagal: ${it.message ?: "tidak dapat menulis file"}") }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -249,6 +249,7 @@ private fun EditorScreen(
     onSpeak: (String, List<LanguageSegment>) -> Unit,
     onDownloadWhisper: (String, (Long, Long) -> Unit, (Boolean) -> Unit) -> Unit,
     onStartWhisper: (String, (String, String) -> Unit, (Boolean, String?) -> Unit) -> Unit,
+    onStopWhisper: () -> Unit,
     message: String?, onMessageShown: () -> Unit,
     externalError: String?, onExternalErrorShown: () -> Unit,
 ) {
@@ -289,7 +290,7 @@ private fun EditorScreen(
     val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startListening() else dictationError = "Izin mikrofon belum diberikan."
     }
-    androidx.compose.runtime.DisposableEffect(recognizerEngine) { onDispose { recognizerEngine.stop() } }
+    DisposableEffect(recognizerEngine) { onDispose { recognizerEngine.stop(); onStopWhisper() } }
     var showSaveAlert by remember { mutableStateOf(false) }
     if (dictationError != null) AlertDialog(onDismissRequest = { dictationError = null }, confirmButton = { TextButton(onClick = { dictationError = null }) { Text("OK") } }, text = { Text(dictationError.orEmpty()) })
     if (externalError != null) AlertDialog(onDismissRequest = onExternalErrorShown, confirmButton = { TextButton(onClick = onExternalErrorShown) { Text("OK") } }, text = { Text(externalError) })
@@ -330,7 +331,7 @@ private fun EditorScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         if (isDictating) {
-                            if (offlineMode) onStopWhisperCapture() else recognizerEngine.stop()
+                            if (offlineMode) onStopWhisper() else recognizerEngine.stop()
                             isDictating = false
                         } else if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) startListening()
                         else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
