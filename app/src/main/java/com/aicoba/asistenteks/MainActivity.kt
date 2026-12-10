@@ -30,7 +30,6 @@ import androidx.core.content.FileProvider
 import com.aicoba.asistenteks.data.DocumentRepository
 import com.aicoba.asistenteks.data.TextDocument
 import com.aicoba.asistenteks.editor.LanguageSegment
-import com.aicoba.asistenteks.editor.MixedText
 import com.aicoba.asistenteks.editor.SegmentedReader
 import com.aicoba.asistenteks.editor.inferredSegments
 import com.aicoba.asistenteks.files.DocumentFileCodec
@@ -105,9 +104,7 @@ private fun App(repo: DocumentRepository, share: (TextDocument) -> Unit, speak: 
                 Scaffold(topBar = { TopAppBar(title = { Text("Asisten Teks") }, actions = { IconButton(onClick = { selected = repo.create() }) { Icon(Icons.Default.Add, "Baru") } }) }) { pad ->
                     Column(Modifier.fillMaxSize().padding(pad).padding(16.dp)) {
                         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Cari teks") }, leadingIcon = { Icon(Icons.Default.Search, null) })
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { importer.launch(arrayOf("text/plain", "text/*", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")) }) { Text("Impor") }
-                        }
+                        OutlinedButton(onClick = { importer.launch(arrayOf("text/plain", "text/*", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")) }) { Text("Impor") }
                         LazyColumn { items(docs.filter { it.title.contains(query, true) || it.body.contains(query, true) }) { item ->
                             Card(onClick = { selected = item }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -145,7 +142,7 @@ private fun Editor(doc: TextDocument, onBack: () -> Unit, onSave: (TextDocument)
     var segments by remember(doc.id) { mutableStateOf(doc.segments) }
     val context = LocalContext.current
     val recognizer = remember { AndroidSpeechRecognizerEngine(context) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) { recognizer.start(lang, { text, _ -> value = value.copy(text = value.text + text, selection = TextRange((value.text + text).length)) }, { running, msg -> active = running; dictationError = msg }) } else dictationError = "Izin mikrofon diperlukan." }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) recognizer.start(lang, { text, _ -> value = value.copy(text = value.text + text, selection = TextRange((value.text + text).length)) }, { running, msg -> active = running; dictationError = msg }) else dictationError = "Izin mikrofon diperlukan." }
     DisposableEffect(recognizer) { onDispose { recognizer.stop(); stopWhisper() } }
     Scaffold(topBar = { TopAppBar(title = { Text("Editor") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } }, actions = { IconButton(onClick = { onSave(doc.copy(title = title, label = label, folder = folder, body = value.text, segments = segments.ifEmpty { inferredSegments(value.text) })) }) { Icon(Icons.Default.Save, "Simpan") } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
