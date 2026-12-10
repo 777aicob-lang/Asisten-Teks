@@ -11,15 +11,17 @@ class SegmentedReader(context: Context, private val onReady: (Boolean) -> Unit) 
     fun read(text: String, languageRanges: List<Pair<IntRange, String>>) {
         if (!ready || text.isBlank()) return
         tts.stop()
-        val ranges = languageRanges.filter { (range, _) -> !range.isEmpty() && range.first >= 0 && range.last < text.length }.sortedBy { it.first }
+        val ranges: List<Pair<IntRange, String>> = languageRanges
+            .filter { pair -> !pair.first.isEmpty() && pair.first.first >= 0 && pair.first.last < text.length }
+            .sortedBy { pair -> pair.first.first }
         if (ranges.isEmpty()) { speak(text, "und"); return }
         var cursor = 0
-        ranges.forEach { (range, language) ->
-            val start = range.first.coerceAtLeast(cursor)
+        for ((range, language) in ranges) {
+            val start = maxOf(range.first, cursor)
             if (start > cursor) speak(text.substring(cursor, start), "und")
-            val end = range.last + 1
-            if (end > start) speak(text.substring(start, end), language)
-            cursor = maxOf(cursor, end)
+            val endExclusive = range.last + 1
+            if (endExclusive > start) speak(text.substring(start, endExclusive), language)
+            cursor = maxOf(cursor, endExclusive)
         }
         if (cursor < text.length) speak(text.substring(cursor), "und")
     }
