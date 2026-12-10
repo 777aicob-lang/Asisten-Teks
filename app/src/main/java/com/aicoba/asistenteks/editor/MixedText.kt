@@ -7,16 +7,13 @@ data class LanguageSegment(val start: Int, val endExclusive: Int, val language: 
 
 object MixedText {
     fun paragraphDirection(text: String): ResolvedTextDirection {
-        var arabic = 0
-        var latin = 0
         for (char in text) {
             when {
-                char in '\u0600'..'\u06FF' || char in '\u0750'..'\u077F' || char in '\u08A0'..'\u08FF' -> arabic += 2
-                Character.isLetter(char) && (char in 'A'..'Z' || char in 'a'..'z') -> latin += 4
-                Character.isLetter(char) -> latin++
+                char in '\u0600'..'\u06FF' || char in '\u0750'..'\u077F' || char in '\u08A0'..'\u08FF' -> return ResolvedTextDirection.Rtl
+                Character.isLetter(char) -> return ResolvedTextDirection.Ltr
             }
         }
-        return if (arabic > latin) ResolvedTextDirection.Rtl else ResolvedTextDirection.Ltr
+        return ResolvedTextDirection.Ltr
     }
     fun detectPhraseLanguage(text: String): String {
         if (text.any { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\u08A0'..'\u08FF' }) return "ar"
