@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 project(asisten_whisper LANGUAGES C CXX)
 include(FetchContent)
 
-# Use upstream's complete, maintained implementation rather than a partial vendor tree.
+# Fetch full upstream whisper.cpp into the CMake build directory; no partial vendored stubs.
 set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
